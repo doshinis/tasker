@@ -107,3 +107,50 @@ def test_main_add_then_list(capsys, store: Path):
     tasker.main(["list"], store=store)
     out = capsys.readouterr().out.strip()
     assert out == "[ ] 1. hello"
+
+
+def test_add_without_priority_omits_field():
+    tasks: list[tasker.Task] = []
+    tasker.add_task(tasks, "a")
+    assert "priority" not in tasks[0]
+
+
+def test_add_with_priority_stores_and_echoes_it():
+    tasks: list[tasker.Task] = []
+    msg = tasker.add_task(tasks, "ship it", priority="high")
+    assert tasks[0]["priority"] == "high"
+    assert msg == "Added task 1: ship it (high)"
+
+
+@pytest.mark.parametrize("priority", ["low", "medium", "high"])
+def test_add_accepts_each_priority_level(priority):
+    tasks: list[tasker.Task] = []
+    tasker.add_task(tasks, "t", priority=priority)
+    assert tasks[0]["priority"] == priority
+
+
+def test_list_renders_priority_when_present():
+    tasks: list[tasker.Task] = [
+        {"id": 1, "title": "a", "done": False},
+        {"id": 2, "title": "b", "done": False, "priority": "high"},
+    ]
+    assert tasker.list_tasks(tasks) == "[ ] 1. a\n[ ] 2. b (high)"
+
+
+def test_main_add_with_priority_flag(capsys, store: Path):
+    tasker.main(["add", "ship it", "--priority", "high"], store=store)
+    capsys.readouterr()
+    tasker.main(["list"], store=store)
+    out = capsys.readouterr().out.strip()
+    assert out == "[ ] 1. ship it (high)"
+
+
+def test_main_add_with_short_priority_flag(capsys, store: Path):
+    tasker.main(["add", "chore", "-p", "low"], store=store)
+    out = capsys.readouterr().out.strip()
+    assert out == "Added task 1: chore (low)"
+
+
+def test_main_rejects_invalid_priority(store: Path):
+    with pytest.raises(SystemExit):
+        tasker.main(["add", "x", "--priority", "urgent"], store=store)
