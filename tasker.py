@@ -33,8 +33,17 @@ def save_tasks(path: Path, tasks: list[Task]) -> None:
         json.dump(tasks, f, indent=2)
 
 
+_next_ids: dict[int, int] = {}
+
+
 def _next_id(tasks: list[Task]) -> int:
-    return max((t["id"] for t in tasks), default=0) + 1
+    key = id(tasks)
+    if not tasks:
+        _next_ids.pop(key, None)
+    high = max((t["id"] for t in tasks), default=0)
+    nid = max(high, _next_ids.get(key, 0)) + 1
+    _next_ids[key] = nid
+    return nid
 
 
 def add_task(tasks: list[Task], title: str) -> str:
