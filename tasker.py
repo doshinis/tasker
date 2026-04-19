@@ -6,16 +6,23 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 
 DEFAULT_STORE = Path.home() / ".tasker" / "tasks.json"
 
+Priority = Literal["low", "medium", "high"]
+PRIORITIES: tuple[Priority, ...] = ("low", "medium", "high")
 
-class Task(TypedDict):
+
+class _TaskBase(TypedDict):
     id: int
     title: str
     done: bool
+
+
+class Task(_TaskBase, total=False):
+    priority: Priority
 
 
 def load_tasks(path: Path) -> list[Task]:
@@ -46,11 +53,14 @@ def _next_id(tasks: list[Task]) -> int:
     return nid
 
 
-def add_task(tasks: list[Task], title: str) -> str:
+def add_task(tasks: list[Task], title: str, priority: Priority | None = None) -> str:
     """Append a new task and return a confirmation message."""
     task: Task = {"id": _next_id(tasks), "title": title, "done": False}
+    if priority is not None:
+        task["priority"] = priority
     tasks.append(task)
-    return f"Added task {task['id']}: {title}"
+    suffix = f" ({priority})" if priority is not None else ""
+    return f"Added task {task['id']}: {title}{suffix}"
 
 
 def list_tasks(tasks: list[Task]) -> str:
@@ -60,7 +70,9 @@ def list_tasks(tasks: list[Task]) -> str:
     lines = []
     for t in tasks:
         marker = "x" if t["done"] else " "
-        lines.append(f"[{marker}] {t['id']}. {t['title']}")
+        priority = t.get("priority")
+        suffix = f" ({priority})" if priority else ""
+        lines.append(f"[{marker}] {t['id']}. {t['title']}{suffix}")
     return "\n".join(lines)
 
 
@@ -94,6 +106,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_add = sub.add_parser("add", help="Add a new task")
     p_add.add_argument("title", help="Task title")
+    p_add.add_argument(
+        "-p",
+        "--priority",
+        choices=PRIORITIES,
+        default=None,
+        help="Task priority (low, medium, high)",
+    )
 
     sub.add_parser("list", help="List all tasks")
 
@@ -114,7 +133,7 @@ def main(argv: list[str] | None = None, store: Path = DEFAULT_STORE) -> int:
     tasks = load_tasks(store)
 
     if args.command == "add":
-        message = add_task(tasks, args.title)
+        message = add_task(tasks, args.title, args.priority)
     elif args.command == "list":
         message = list_tasks(tasks)
     elif args.command == "done":
